@@ -28,6 +28,7 @@
   let pingTimer = null;
   let deadTimer = null;     // fires when a ping goes unanswered: the socket is dead (e.g. after the iPad slept)
   let reconnectTimer = null;
+  let failures = 0;          // consecutive closes without a successful connection
 
   function connect() {
     clearTimeout(reconnectTimer);
@@ -39,6 +40,7 @@
     sock.onopen = () => {
       if (ws !== sock) return;
       reconnectDelay = 1000;
+      failures = 0;
       setStatus('Connected', true);
       setConnStat('Connected');
       schedulePing();
@@ -50,7 +52,10 @@
       clearTimeout(deadTimer);
       closeDecoder();
       const why = evt && evt.code ? ` (code ${evt.code}${evt.reason ? ': ' + evt.reason : ''})` : '';
-      setStatus(token ? `Reconnecting in ${Math.round(reconnectDelay / 100) / 10}s…${why}` : 'Access token missing: open the full URL printed by the server');
+      // A rejected token looks the same as a network drop (the browser only sees 1006), and the
+      // token changes on every server start unless one is configured: say so after a few misses.
+      const hint = ++failures >= 3 ? '. If ScreenCast was restarted, open the new URL it printed.' : '';
+      setStatus(token ? `Reconnecting in ${Math.round(reconnectDelay / 100) / 10}s…${why}${hint}` : 'Access token missing: open the full URL printed by the server');
       setConnStat('Disconnected');
       clearTimeout(reconnectTimer);
       reconnectTimer = setTimeout(connect, reconnectDelay);
@@ -527,8 +532,8 @@
 
   panel.addEventListener('click', (e) => e.stopPropagation());
 
-  function openPanel()  { panelOpen = true;  panel.classList.add('open'); }
-  function closePanel() { panelOpen = false; panel.classList.remove('open'); }
+  function openPanel()  { panelOpen = true;  panel.classList.add('open');    settingsBtn.setAttribute('aria-expanded', 'true'); }
+  function closePanel() { panelOpen = false; panel.classList.remove('open'); settingsBtn.setAttribute('aria-expanded', 'false'); }
 
   // ─── Status helpers ───────────────────────────────────────────────────────────
   let hideTimer = null;
