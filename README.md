@@ -3,11 +3,25 @@
 Use an iPad as a second Windows screen, with touch input, over WiFi or USB. Free and open source, with no client app to install: the iPad just opens a page in Safari.
 
 - **Low latency video**: H.264 via ffmpeg (Intel QSV, NVIDIA NVENC, AMD AMF, or software x264), decoded in Safari with WebCodecs. Falls back to MJPEG on plain HTTP.
-- **Touch control**: tap, drag, two-finger scroll, two-finger tap to right-click, and an on-screen keyboard.
+- **Touch control**: tap, drag, two-finger scroll, two-finger tap or long press to right-click, and an on-screen keyboard.
 - **Extend, don't just mirror**: pair it with a virtual display driver and the iPad becomes a real extra monitor.
 - **Optional USB mode**: stream over a cable instead of WiFi.
 
 > **Host OS: Windows 10/11 only.** Monitor detection, capture and input injection use Windows APIs. The client can be any modern browser, but it is built and tested for iPad Safari.
+
+## How it works
+
+```
+Windows PC                                              iPad (Safari)
+ffmpeg (gdigrab capture -> H.264 encode)                 WebCodecs VideoDecoder -> <canvas>
+  -> Node.js server (Express + ws, HTTPS)  --WebSocket-->  touch events (normalised 0-1 coords)
+  <- input daemon (PowerShell + user32 mouse_event/keybd_event) <------ mouse / scroll / key messages
+```
+
+- `src/capture.js` runs ffmpeg as a child process (argument array, no shell) and splits its output into JPEG frames or H.264 access units (`src/h264.js`).
+- `src/transport.js` pushes frames over WebSocket with per-client flow control: a slow client skips to the next key frame instead of building up lag.
+- `src/input.js` keeps one PowerShell process alive and feeds it whitelisted commands (cursor position clamped to the streamed monitor, a fixed set of keys, escaped text), so there are no native npm modules to compile.
+- `src/tls.js` creates a local certificate authority so Safari treats the page as secure, which WebCodecs requires.
 
 ## Requirements
 
@@ -89,8 +103,10 @@ This path depends on iOS tunnel support in go-ios, which changes between iOS rel
 
 ScreenCast shows your screen **and lets whoever connects control your mouse and keyboard**.
 
-- Every API call and WebSocket connection requires the secret token from the printed URL. Treat that URL like a password. It is random per start unless you set `token`.
-- Run it only on networks you trust. Don't port-forward it or put it on the public internet.
+- Every API call and WebSocket connection requires the secret token from the printed URL. Treat that URL like a password. It is random per start (128 bits) unless you set `token`. If you set your own, make it long and random.
+- The server listens on every network interface (needed for the USB tunnel), so any device on the same network can reach it. The token is what stops them controlling your PC.
+- Run it only on networks you trust, such as your home WiFi. Don't use it on public or shared WiFi, don't port-forward it, and don't put it on the public internet.
+- With `"https": false`, the token and your screen travel unencrypted, so anyone on the same network can capture them. Keep HTTPS on unless you are testing on `localhost`.
 - `certs/ca.key.pem` is the private key of your local CA. It is gitignored. Never share it. Anyone who has it could mint certificates your iPad trusts. Delete `certs/` to regenerate and re-trust.
 - Request origins are checked, and the server exposes no file or shell access, but the point of the tool is remote input, so the token is your main protection.
 
@@ -105,8 +121,19 @@ Found a vulnerability? Please open a private security advisory on GitHub rather 
 | Falls back to MJPEG | No working H.264 encoder found, or HTTPS is off. Try `ENCODER=libx264` |
 | Safari says the connection isn't private | The CA isn't trusted yet; repeat the certificate steps |
 | "Access token missing" | Open the full URL including `?t=…` |
+| Stuck on "Reconnecting…" after restarting the server | The token changed. Open the new URL or scan the new QR code, or set a fixed `token` |
 | Wrong screen streamed | `npm run list-displays`, then set `monitor` |
 | Certificate stops working after the PC's IP changes | Restart the server; it re-issues the leaf certificate for the new address |
+
+## Limitations
+
+- Windows host only. Capture and input injection use Windows APIs.
+- No audio. Sound keeps playing on the PC.
+- One monitor per server instance. Touch acts as a single mouse pointer: no pen pressure, multi-touch gestures beyond two-finger scroll and right-click, or pinch zoom.
+- The on-screen keyboard sends typed text plus Backspace, Enter and Tab, and the settings panel has Escape and Windows-key buttons. Arrow keys, function keys and shortcuts such as Ctrl+C are not supported.
+- Input runs at your user's privilege level, so it cannot click on elevated (Administrator) windows or the UAC prompt.
+- An extended (not mirrored) screen needs a third-party virtual display driver.
+- USB mode depends on go-ios and can break with new iOS releases.
 
 ## Development
 
