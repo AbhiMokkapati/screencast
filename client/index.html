@@ -34,9 +34,13 @@
       background: rgba(0,0,0,0.72);
       color: #fff;
       font: 500 13px/1 -apple-system, sans-serif;
+      line-height: 1.35;
       padding: 7px 16px;
       border-radius: 20px;
-      white-space: nowrap;
+      /* long error messages wrap instead of running off a portrait iPad screen */
+      max-width: calc(100% - 32px);
+      width: max-content;
+      text-align: center;
       pointer-events: none;
       transition: opacity 0.5s;
       backdrop-filter: blur(6px);
@@ -54,9 +58,12 @@
       -webkit-backdrop-filter: blur(10px);
       border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
+      border: none;
+      padding: 0;
       cursor: pointer;
       transition: background 0.2s;
       z-index: 10;
+      -webkit-appearance: none;
     }
     #settings-btn:active { background: rgba(255,255,255,0.3); }
     #settings-btn svg { width: 22px; height: 22px; fill: #fff; }
@@ -117,8 +124,8 @@
       -webkit-appearance: none;
     }
     .panel-btn:active { background: rgba(255,255,255,0.2); }
-    .panel-btn.accent { background: #0a84ff; }
-    .panel-btn.accent:active { background: #0070d6; }
+    .panel-btn.accent { background: #0071e3; } /* 4.7:1 with white text */
+    .panel-btn.accent:active { background: #005bb5; }
 
     /* ── Touch ripple ── */
     .ripple {
@@ -162,16 +169,16 @@
 <body>
   <canvas id="screen"></canvas>
 
-  <div id="status">Connecting…</div>
+  <div id="status" role="status" aria-live="polite">Connecting…</div>
 
   <div id="hold-ring"></div>
 
   <!-- Settings toggle -->
-  <div id="settings-btn" role="button" aria-label="Settings">
-    <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <button type="button" id="settings-btn" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+    <svg aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
       <path d="M12 15.5A3.5 3.5 0 0 1 8.5 12 3.5 3.5 0 0 1 12 8.5a3.5 3.5 0 0 1 3.5 3.5 3.5 3.5 0 0 1-3.5 3.5m7.43-2.92c.04-.34.07-.69.07-1.08s-.03-.74-.07-1.08l2.32-1.81c.21-.16.27-.45.14-.69l-2.2-3.81c-.13-.24-.42-.32-.66-.24l-2.74 1.1c-.57-.44-1.18-.81-1.86-1.08l-.42-2.92A.51.51 0 0 0 14 2h-4c-.25 0-.46.18-.5.42l-.42 2.92c-.68.27-1.3.64-1.86 1.08L4.48 5.32c-.24-.08-.53 0-.66.24l-2.2 3.81c-.14.24-.08.53.14.69l2.32 1.81C4.03 12.26 4 12.61 4 13s.03.74.07 1.08L1.75 15.89c-.21.16-.27.45-.14.69l2.2 3.81c.13.24.42.32.66.24l2.74-1.1c.57.44 1.18.81 1.86 1.08l.42 2.92c.04.24.25.42.5.42h4c.25 0 .46-.18.5-.42l.42-2.92c.68-.27 1.3-.64 1.86-1.08l2.74 1.1c.24.08.53 0 .66-.24l2.2-3.81c.14-.24.08-.53-.14-.69l-2.32-1.81z"/>
     </svg>
-  </div>
+  </button>
 
   <!-- Settings panel -->
   <div id="panel">
